@@ -1,0 +1,64 @@
+{
+  "entities": {
+    "Apartment": {
+      "title": "Apartment",
+      "description": "A single apartment unit in the building.",
+      "type": "object",
+      "properties": {
+        "unit": { "type": "string", "description": "The unit number (e.g., A-102)." },
+        "type": { "type": "string", "description": "The type of apartment (e.g., 3+1 Premium)." },
+        "location": { "type": "string", "description": "The floor and wing location." },
+        "status": { "type": "string", "enum": ["Occupied", "Vacant", "For Rent"], "description": "The current status of the unit." },
+        "resident": { "type": "string", "description": "The name of the current resident." },
+        "leaseEnd": { "type": "string", "description": "The lease end date." },
+        "aiInsight": { "type": "string", "description": "AI-generated insight about the unit." },
+        "probability": { "type": "string", "description": "Probability of vacancy prediction." },
+        "price": { "type": "string", "description": "Rental price for vacant units." },
+        "applicants": { "type": "integer", "description": "Number of active applicants for rental." }
+      },
+      "required": ["unit", "type", "status"]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "A monthly payment record for a unit.",
+      "type": "object",
+      "properties": {
+        "unitId": { "type": "string", "description": "The unit number associated with the payment." },
+        "resident": { "type": "string", "description": "The name of the resident who paid." },
+        "month": { "type": "string", "description": "The month of the payment (e.g., Mart)." },
+        "amount": { "type": "string", "description": "The payment amount (e.g., ₺2,400)." },
+        "status": { "type": "string", "enum": ["Paid", "Overdue", "Partial", "Unpaid"], "description": "The status of the payment." },
+        "date": { "type": "string", "description": "The date the payment was made." },
+        "initials": { "type": "string", "description": "Initials of the resident." },
+        "img": { "type": "string", "description": "URL to the resident's profile image." }
+      },
+      "required": ["unitId", "month", "amount", "status"]
+    },
+    "User": {
+      "title": "User",
+      "description": "A user of the property management system.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "The Firebase Auth UID." },
+        "email": { "type": "string", "description": "The user's email address." },
+        "role": { "type": "string", "enum": ["admin", "manager"], "description": "The user's role in the system." },
+        "name": { "type": "string", "description": "The user's display name." }
+      },
+      "required": ["uid", "email", "role"]
+    }
+  },
+  "firestore": {
+    "/apartments/{apartmentId}": {
+      "schema": "Apartment",
+      "description": "Collection of all apartment units."
+    },
+    "/payments/{paymentId}": {
+      "schema": "Payment",
+      "description": "Collection of all monthly payment records."
+    },
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "Collection of user profiles and roles."
+    }
+  }
+}

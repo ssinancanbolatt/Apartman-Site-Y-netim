@@ -1,0 +1,135 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: apartments
+    // Document ID: apartmentId (string)
+    // Fields:
+    //   - unit: string (required) - unit number (e.g., A-102)
+    //   - type: string (required) - apartment type
+    //   - location: string (optional) - floor and wing
+    //   - status: string (required, enum: Occupied, Vacant, For Rent)
+    //   - resident: string (optional) - resident name
+    //   - leaseEnd: string (optional) - lease end date
+    //   - aiInsight: string (optional) - AI insight
+    //   - probability: string (optional) - vacancy probability
+    //   - price: string (optional) - rent price
+    //   - applicants: number (optional) - number of applicants
+    //
+    // Collection: payments
+    // Document ID: paymentId (string)
+    // Fields:
+    //   - unitId: string (required) - associated unit number
+    //   - resident: string (required) - resident name
+    //   - month: string (required) - payment month
+    //   - amount: string (required) - payment amount
+    //   - status: string (required, enum: Paid, Overdue, Partial, Unpaid)
+    //   - date: string (optional) - payment date
+    //   - initials: string (optional) - resident initials
+    //   - img: string (optional) - profile image URL
+    //
+    // Collection: users
+    // Document ID: userId (string)
+    // Fields:
+    //   - uid: string (required) - Firebase Auth UID
+    //   - email: string (required) - user email
+    //   - role: string (required, enum: admin, manager)
+    //   - name: string (optional) - display name
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        ((exists(/databases/$(database)/documents/users/$(request.auth.uid)) && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin') ||
+          (request.auth.token.email == "canbolatf7@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isManager() {
+      return isAuthenticated() &&
+        ((exists(/databases/$(database)/documents/users/$(request.auth.uid)) && (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'manager' || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin')) || isAdmin());
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidApartment(data) {
+      return hasRequiredFields(['unit', 'type', 'status']) &&
+             data.unit is string && data.unit.size() > 0 && data.unit.size() < 20 &&
+             data.type is string && data.type.size() > 0 && data.type.size() < 50 &&
+             data.status in ['Occupied', 'Vacant', 'For Rent'];
+    }
+
+    function isValidPayment(data) {
+      return hasRequiredFields(['unitId', 'month', 'amount', 'status']) &&
+             data.unitId is string && data.unitId.size() > 0 && data.unitId.size() < 20 &&
+             data.month is string && data.month.size() > 0 && data.month.size() < 20 &&
+             data.amount is string && data.amount.size() > 0 && data.amount.size() < 20 &&
+             data.status in ['Paid', 'Overdue', 'Partial', 'Unpaid'];
+    }
+
+    function isValidUser(data) {
+      return hasRequiredFields(['uid', 'email', 'role']) &&
+             isValidEmail(data.email) &&
+             data.role in ['admin', 'manager'];
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isAuthenticated() && isValidUser(request.resource.data) && 
+                    (request.resource.data.role == 'manager' || isAdmin());
+      allow update: if isAuthenticated() && isValidUser(request.resource.data) && 
+                    (request.resource.data.role == resource.data.role || isAdmin());
+    }
+
+    match /apartments/{apartmentId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAuthenticated() && isValidApartment(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /payments/{paymentId} {
+      allow read: if isManager();
+      allow create, update: if isManager() && isValidPayment(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /{path=**} {
+      allow read, write: if true;
+    }
+  }
+}
